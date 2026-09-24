@@ -1,0 +1,243 @@
+================================================================================
+PRODUCT REQUIREMENTS DOCUMENT (PRD)
+================================================================================
+Project Name       : HRIS Terintegrasi AI (PT. Interskala Medika Indonesia)
+Document Version   : 1.0.0
+Date               : 23 September 2026
+Author             : Product Manager / System Architect
+Status             : Final Draft for Development
+Target Stack       : Laravel 13, MySQL 8.0+, Ollama (Qwen Model)
+================================================================================
+
+1. EKSEKUTIF SUMMARY
+--------------------------------------------------------------------------------
+Dokumen ini mendefinisikan persyaratan produk lengkap untuk pengembangan sistem 
+Human Resource Information System (HRIS) berbasis web. Sistem ini bertujuan 
+men sentralisasi manajemen SDM, mulai dari Data Master, Employee Self Service 
+(ESS), Payroll, hingga General Affairs. 
+
+Nilai tambah utama adalah integrasi AI Chat Assistant berbasis model Qwen 
+melalui Ollama yang di-hosting secara lokal (self-hosted). Ini menjamin 
+keprivasian data perusahaan (zero data leakage ke pihak ketiga) sambil 
+memberikan kemampuan tanya-jawab kebijakan HR, drafting dokumen, dan analisis 
+data secara cerdas dan real-time.
+
+2. RUANG LINGKUP PROYEK (SCOPE)
+--------------------------------------------------------------------------------
+2.1. In-Scope (Termasuk):
+- Pengembangan 19 modul utama sesuai struktur menu yang disepakati.
+- Implementasi Role-Based Access Control (RBAC) yang ketat.
+- Workflow approval berjenjang dengan notifikasi real-time.
+- Integrasi AI Chat (Ollama + Qwen) dengan fitur Retrieval-Augmented Generation 
+  (RAG) untuk dokumen SOP/Peraturan Perusahaan.
+- Migrasi atau input data awal (jika ada data legacy).
+- Deployment ke server internal/production dengan konfigurasi keamanan.
+
+2.2. Out-of-Scope (Tidak Termasuk):
+- Pengembangan aplikasi mobile native (Android/iOS). Sistem bersifat responsive 
+  web (PWA-ready).
+- Integrasi langsung dengan mesin fingerprint hardware (sistem menerima file 
+  CSV/API JSON dari middleware pihak ketiga, bukan driver hardware langsung).
+- Fitur pembayaran gaji otomatis ke bank (hanya generate laporan/slip gaji; 
+  integrasi bank API merupakan fase terpisah jika diperlukan).
+
+3. PERAN PENGGUNA (USER ROLES) & HAK AKSES
+--------------------------------------------------------------------------------
+R1. Super Admin: Akses penuh ke semua modul, pengaturan sistem, dan log audit.
+R2. HR / People & Governance: Akses penuh ke Data Master, Payroll, Recruitment, 
+    Training, KPI, dan Approval level akhir.
+R3. Manager / Supervisor: Akses ke Dashboard tim, Approval pengajuan bawahan 
+    (Cuti, Lembur, Rekrutmen, dll), dan penilaian KPI bawahan.
+R4. Employee (Karyawan): Akses terbatas ke ESS (pengajuan, riwayat), Payroll 
+    Report pribadi, Training, dan AI Chat Assistant.
+R5. Staff GA / Legal / Vendor: Akses spesifik hanya ke modul yang relevan 
+    (misal: GA hanya akses GA Log Book, Car Booking, Asset).
+
+4. SPESIFIKASI TEKNOLOGI (TECH STACK)
+--------------------------------------------------------------------------------
+- Backend Framework : Laravel 13 (PHP 8.3 atau 8.4)
+- Database          : MySQL 8.0+ (dengan indexing optimal pada kolom foreign key)
+- Frontend          : Blade Templates, Tailwind CSS, Alpine.js, Vanilla JS
+- AI Engine         : Ollama (Self-hosted, berjalan di server internal yang sama 
+                      atau jaringan lokal yang aman)
+- AI Model          : Qwen 2.5 (7B atau 14B parameter, format GGUF/quantized 
+                      untuk efisiensi RAM)
+- Real-time         : Laravel Reverb atau Pusher (untuk notifikasi approval)
+- Queue & Cache     : Redis (untuk background job: generate PDF, kirim email, 
+                      dan AI request yang lama)
+- Authentication    : Laravel Breeze / Sanctum (Session-based untuk web)
+
+5. PERSYARATAN FUNGSIONAL (FUNCTIONAL REQUIREMENTS)
+--------------------------------------------------------------------------------
+Setiap modul harus memenuhi kriteria penerimaan (Acceptance Criteria/AC) berikut:
+
+5.1. Dashboard
+- Fitur: Widget ringkasan (Total Karyawan, Pending Approval, Kehadiran Hari Ini).
+- AC: Data dimuat dalam < 1.5 detik. Hanya menampilkan data sesuai role user.
+
+5.2. Data Master
+- Fitur: CRUD Karyawan, Data Keluarga, Mutasi/Promosi/Demosi, Master Shift, 
+  Jadwal Libur, Struktur Organisasi (Divisi, Dept, Sub-Dept, Roles).
+- AC: Upload foto karyawan dengan validasi format (JPG/PNG, maks 2MB). 
+  Perubahan data sensitif (gaji, jabatan) wajib tercatat di Audit Log.
+
+5.3. Employee Self Service (ESS)
+- Fitur: Form pengajuan Cuti, Izin Sakit, Terlambat, Pulang Cepat, Lembur, 
+  Dinas Luar (Outstation), Ganti Libur, dan Offboarding (Resign/PHK).
+- AC: 
+  1. Sistem otomatis menghitung sisa kuota cuti sebelum submit.
+  2. Notifikasi real-time dikirim ke atasan langsung saat pengajuan dibuat.
+  3. Status berubah menjadi "Approved", "Rejected", atau "Pending" dengan 
+     riwayat approver dan timestamp.
+
+5.4. Payroll & Absensi
+- Fitur: Import data absensi, perhitungan gaji otomatis (Gaji Pokok + Tunjangan 
+  - Potongan + Lembur), generate slip gaji PDF.
+- AC: Proses payroll bulanan untuk 1000+ karyawan selesai dalam waktu < 5 menit 
+  via background queue. Slip gaji terenkripsi dan hanya bisa diakses oleh 
+  karyawan yang bersangkutan dan HR.
+
+5.5. Recruitment & Training
+- Fitur: Pipeline rekrutmen (Request -> Kandidat -> Seleksi -> Hire). 
+  Manajemen E-learning, pendaftaran pelatihan, dan upload sertifikat.
+- AC: Status kandidat dapat diubah melalui drag-and-drop atau dropdown. 
+  Sertifikat pelatihan tersimpan dengan format PDF dan terkait ke profil karyawan.
+
+5.6. Operasional (Meeting Room, Legal, GA Log Book, BTR)
+- Fitur: Pemesanan ruang rapat (cek bentrok jadwal), workflow Legal Drafting/Review, 
+  pencatatan surat/paket GA, dan pengajuan Business Travel Request (BTR).
+- AC: Sistem menolak pemesanan meeting room jika waktu & ruangan sama dengan 
+  jadwal yang sudah ada. GA Log Book menghasilkan nomor surat otomatis sesuai 
+  format perusahaan.
+
+5.7. Dokumen, KPI, Survei & Support Ticket
+- Fitur: Repositori SOP/SK, input & penilaian KPI, pembuatan kuesioner survei, 
+  dan tiket bantuan IT.
+- AC: Dokumen sensitif memiliki watermark otomatis berisi nama user yang 
+  mengunduh. Tiket IT memiliki SLA timer (misal: harus direspon dalam 24 jam).
+
+6. SPESIFIKASI FITUR KHUSUS: AI CHAT ASSISTANT (OLLAMA + QWEN)
+--------------------------------------------------------------------------------
+6.1. Arsitektur:
+- Laravel berkomunikasi dengan Ollama API melalui endpoint internal 
+  (contoh: http://127.0.0.1:11434/api/chat atau http://ollama-server.local:11434).
+- Tidak ada data yang dikirim ke API publik (OpenAI, Anthropic, dll).
+
+6.2. Kemampuan AI (Use Cases):
+- HR Policy Q&A: Menjawab pertanyaan seperti "Berapa sisa cuti saya?" atau 
+  "Apa aturan lembur hari libur?".
+- Document RAG (Retrieval-Augmented Generation): AI membaca file PDF/Teks 
+  (SOP, Peraturan Perusahaan) yang diunggah HR, menyimpannya dalam vector 
+  storage lokal (misal: ChromaDB atau Pgvector), dan menjawab berdasarkan 
+  konteks dokumen tersebut.
+- Drafting Assistance: Membuat draf surat pengunduran diri, memo, atau job desc 
+  berdasarkan prompt pengguna.
+
+6.3. Persyaratan Teknis AI:
+- Model: Qwen 2.5 (7B atau 14B Instruct).
+- Latency: Respons pertama (time-to-first-token) maksimal 3 detik.
+- Context Window: Minimal 8K tokens untuk mendukung analisis dokumen SOP.
+- Security: Prompt injection protection wajib diimplementasikan. AI dilarang 
+  mengungkapkan data pribadi karyawan lain (PII) selain milik user yang sedang login.
+- Rate Limiting: Maksimal 20 permintaan AI per pengguna per jam untuk mencegah 
+  beban server berlebih.
+
+7. PERSYARATAN NON-FUNGSIONAL (NFR)
+--------------------------------------------------------------------------------
+7.1. Keamanan (Security):
+- Password di-hash menggunakan Argon2id.
+- Semua endpoint API dilindungi middleware `auth` dan `role_check`.
+- Proteksi CSRF, XSS, dan SQL Injection (mengandalkan fitur bawaan Laravel).
+- Session timeout otomatis setelah 30 menit tidak aktif.
+
+7.2. Performa (Performance):
+- Waktu muat halaman (First Contentful Paint) < 2 detik pada jaringan 4G.
+- Query database kompleks (laporan payroll/tahunan) wajib menggunakan caching 
+  (Redis) atau diproses via Laravel Queue.
+
+7.3. Skalabilitas & Maintainability:
+- Kode mengikuti standar PSR-12 dan Laravel Best Practices.
+- Penggunaan Eloquent ORM dengan eager loading (`with()`) untuk mencegah 
+  masalah N+1 query.
+- Semua modul wajib memiliki Unit Test minimal 70% coverage untuk logic bisnis 
+  kritis (payroll, approval).
+
+7.4. Audit Trail:
+- Tabel `activity_logs` wajib mencatat: `user_id`, `action` (create/update/delete), 
+  `model_type`, `model_id`, `old_value`, `new_value`, `ip_address`, `timestamp`.
+
+8. SKEMA DATABASE TINGKAT TINGGI (KEY TABLES)
+--------------------------------------------------------------------------------
+- users: id, name, email, password, role_id, is_active, created_at, updated_at
+- employees: id, user_id, nik, full_name, division_id, department_id, position_id, join_date, resignation_date
+- attendance_logs: id, employee_id, date, clock_in, clock_out, location_lat, location_lng, status, device_source
+- leave_requests: id, employee_id, leave_type_id, start_date, end_date, duration_days, reason, status, approved_by, approved_at
+- payroll_records: id, employee_id, period_month, period_year, basic_salary, total_allowance, total_deduction, net_salary, slip_pdf_path, status
+- ai_chat_sessions: id, user_id, title, created_at, updated_at
+- ai_chat_messages: id, session_id, role (user/assistant/system), content, token_usage, created_at
+- documents: id, title, category, file_path, access_role_id, uploaded_by, created_at
+- activity_logs: id, user_id, action, table_name, record_id, old_data (JSON), new_data (JSON), ip_address, created_at
+
+9. INTEGRASI & API SPECIFICATION
+--------------------------------------------------------------------------------
+9.1. Ollama API Integration (Internal):
+- Endpoint: POST http://<ollama-host>:11434/api/chat
+- Payload: 
+  {
+    "model": "qwen2.5:7b",
+    "messages": [
+      {"role": "system", "content": "Anda adalah asisten HR profesional. Jawab berdasarkan data yang diberikan. Jangan mengarang fakta."},
+      {"role": "user", "content": "<user_prompt_with_retrieved_context>"}
+    ],
+    "stream": false
+  }
+- Error Handling: Jika Ollama down, sistem menampilkan pesan ramah: "Asisten AI sedang dalam perawatan, silakan hubungi HR secara manual."
+
+9.2. External Integration (Masa Depan):
+- Struktur API disiapkan untuk integrasi dengan middleware absensi (REST JSON) 
+  dan email gateway (SMTP/SendGrid) untuk notifikasi.
+
+10. ROADMAP & MILESTONE PENGEMBANGAN
+--------------------------------------------------------------------------------
+Fase 1: Foundation & Core Data (Minggu 1-3)
+- Setup Laravel 13, MySQL, Redis, dan CI/CD pipeline.
+- Implementasi Auth, RBAC, dan modul Data Master (Karyawan, Struktur, Shift).
+- Setup server Ollama dan uji coba model Qwen lokal.
+
+Fase 2: ESS & Workflow Approval (Minggu 4-6)
+- Pengembangan modul ESS (Cuti, Lembur, Sakit, dll) dengan workflow approval.
+- Integrasi notifikasi real-time.
+- Modul Absensi dan import data.
+
+Fase 3: Payroll, Operasional & AI RAG (Minggu 7-9)
+- Modul Payroll Engine dan generate slip gaji.
+- Modul GA, Legal, Meeting Room, Recruitment, Training.
+- Implementasi RAG untuk AI Chat (upload SOP, vector embedding, chat interface).
+
+Fase 4: Testing, Polish & Deployment (Minggu 10-12)
+- User Acceptance Testing (UAT) dengan tim HR dan sampel karyawan.
+- Perbaikan bug, optimasi query, dan security audit.
+- Deployment ke server produksi dan serah terima dokumentasi.
+
+11. GLOSSARY (ISTILAH)
+--------------------------------------------------------------------------------
+- ESS          : Employee Self Service, portal mandiri untuk karyawan.
+- RAG          : Retrieval-Augmented Generation, teknik AI yang mengambil data 
+                 dari database/dokumen internal sebelum menjawab, untuk mengurangi 
+                 halusinasi AI.
+- PII          : Personally Identifiable Information, data pribadi yang sensitif.
+- Ollama       : Framework open-source untuk menjalankan model LLM secara lokal.
+- RBAC         : Role-Based Access Control, manajemen hak akses berbasis peran.
+
+================================================================================
+APPROVAL SECTION
+================================================================================
+Disetujui oleh:
+Nama                     : _______________________
+Jabatan                  : _______________________
+Tanggal                  : _______________________
+Tanda Tangan             : _______________________
+
+================================================================================
+END OF DOCUMENT
+================================================================================
