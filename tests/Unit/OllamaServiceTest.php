@@ -13,6 +13,11 @@ class OllamaServiceTest extends TestCase
     #[Test]
     public function chat_sends_system_and_messages_with_expected_payload(): void
     {
+        config([
+            'services.ollama.model' => 'qwen2.5:7b',
+            'services.ollama.num_ctx' => 8192,
+        ]);
+
         Http::fake([
             'http://127.0.0.1:11434/*' => Http::response([
                 'message' => ['role' => 'assistant', 'content' => 'Halo'],
@@ -31,6 +36,7 @@ class OllamaServiceTest extends TestCase
         Http::assertSent(function ($request) {
             return $request->data()['model'] === 'qwen2.5:7b'
                 && $request->data()['stream'] === false
+                && $request->data()['options']['num_ctx'] === 8192
                 && $request->data()['messages'][0]['role'] === 'system'
                 && $request->data()['messages'][1]['content'] === 'Halo';
         });

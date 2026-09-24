@@ -42,7 +42,7 @@
                 </div>
                 <div class="x_content">
                     <p class="text-muted">
-                        {{ __("Tanyakan seputar kebijakan perusahaan, SOP, atau prosedur HR. Batas 20 pesan per jam per pengguna.") }}
+                        {{ __("Tanyakan seputar kebijakan perusahaan, SOP, atau prosedur HR. Batas :limit pesan per jam per pengguna.", ['limit' => config('services.ollama.rate_limit_per_hour', 20)]) }}
                     </p>
 
                     <form method="POST" action="{{ route('ai-chat.store') }}">

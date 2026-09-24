@@ -1,58 +1,160 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# HRIS Terintegrasi AI (PT. Interskala Medika Indonesia)
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Sistem Human Resource Information System (HRIS) berbasis web berbasis **Laravel 13** dengan
+**AI Chat Assistant** yang di-hosting secara lokal melalui **Ollama** (model Qwen). Data
+karyawan, SOP, dan kebijakan perusahaan tidak meninggalkan server (zero data leakage).
 
-## About Laravel
+## Fitur Utama
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- **Dashboard** — ringkasan total karyawan, pending approval, kehadiran harian (sesuai role).
+- **Data Master** — divisi, departemen, sub-departemen, jabatan, shift, jadwal libur, tipe cuti, karyawan.
+- **ESS** — pengajuan cuti, izin sakit, lembur, dll. dengan alur approval berjenjang + notifikasi.
+- **Payroll & Absensi** — import absensi, kalkulasi gaji otomatis, slip gaji PDF.
+- **Recruitment & Training** — pipeline rekrutmen, manajemen e-learning & pendaftaran pelatihan.
+- **Operasional GA** — pemesanan meeting room, GA log book.
+- **AI Chat Assistant (Ollama + Qwen)** — tanya-jawab kebijakan HR, RAG atas dokumen SOP/peraturan,
+  drafting dokumen. Rate limit 20 pesan/jam/pengguna, konteks dokumen difilter sesuai role.
+- **RBAC** — role Super Admin, HR, Manager, Employee, Staff GA/Legal.
+- **Audit log** — pencatatan `activity_logs` untuk perubahan data sensitif.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Requirements
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+| Komponen | Versi Minimal | Keterangan |
+|---|---|---|
+| PHP | **8.3** (disarankan 8.4) | CLI + ekstensi `pdo_mysql`, `mbstring`, `intl` |
+| Composer | 2.x | |
+| MySQL | **8.0+** | |
+| Node.js & npm | 20.x | untuk build asset (Vite) |
+| Redis | (opsional) | untuk cache/queue production |
+| Ollama | terbaru | dijalankan lokal / jaringan internal |
 
-## Learning Laravel
+### Requirement AI (Ollama)
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+- Ollama berjalan di host yang sama (`http://127.0.0.1:11434`) atau host internal.
+- Model: `qwen2.5:1.5b` (sudah dikonfigurasi). Model lain yang didukung PRD seperti
+  `qwen2.5:7b` juga bisa dipakai asalkan di-`pull` terlebih dahulu.
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+ollama pull qwen2.5:1.5b
+ollama list      # pastikan model muncul
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+## Instalasi
 
-## Contributing
+Jalankan perintah berikut dari root project:
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+```bash
+# 1. Install dependency PHP
+composer install
 
-## Code of Conduct
+# 2. Buat file konfigurasi environment
+copy .env.example .env
+# (Linux/macOS: cp .env.example .env)
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+# 3. Generate application key
+php artisan key:generate
 
-## Security Vulnerabilities
+# 4. Atur koneksi database di file .env
+#    DB_DATABASE=hrispetrus
+#    DB_USERNAME=root
+#    DB_PASSWORD=
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+# 5. Jalankan migrasi database
+php artisan migrate
 
-## License
+# 6. Seeder (role, organisasi, shift, tipe cuti, user demo)
+php artisan db:seed
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+# 7. Install dependency frontend & build asset
+npm install
+npm run build
+```
+
+### Konfigurasi environment wajib (.env)
+
+```ini
+# Database
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=hrispetrus
+DB_USERNAME=root
+DB_PASSWORD=
+
+# AI / Ollama (sudah disetel, sesuaikan bila host berbeda)
+OLLAMA_HOST=http://127.0.0.1:11434
+OLLAMA_MODEL=qwen2.5:1.5b
+OLLAMA_TIMEOUT=60
+OLLAMA_NUM_CTX=8192
+# AI_RATE_LIMIT_PER_HOUR=20   # batas pesan AI per jam per pengguna
+```
+
+> Pastikan Ollama sudah berjalan sebelum mencoba fitur AI. Jika Ollama mati, sistem
+> otomatis menampilkan pesan ramah "Asisten AI sedang dalam perawatan...".
+
+## Menjalankan Aplikasi
+
+### Development (dua terminal)
+
+```bash
+# Terminal 1: web server Laravel (bawa npm watch + queue)
+composer run dev
+# atau
+php artisan serve
+php artisan queue:listen   # wajib untuk notifikasi & generate payroll
+```
+
+```bash
+# Terminal 2: hot-reload asset frontend
+npm run dev
+```
+
+Buka `http://localhost:8000`.
+
+### Production build
+
+```bash
+npm run build
+php artisan config:cache
+php artisan route:cache
+php artisan migrate --force
+```
+
+## Akun Demo (hasil `php artisan db:seed`)
+
+Semua password demo: `password`
+
+| Email | Role |
+|---|---|
+| `admin@interskala.id` | Super Admin |
+| `hr@interskala.id` | HR / People & Governance |
+| `manager@interskala.id` | Manager / Supervisor |
+| `employee@interskala.id` | Employee |
+| `ga@interskala.id` | Staff GA |
+
+## Menjalankan Test
+
+```bash
+# Seluruh suite test
+php artisan test
+
+# Hanya fitur AI
+php artisan test --compact --filter="AiChat|OllamaService"
+```
+
+Test AI menggunakan HTTP fake — Ollama tidak perlu menyala saat test.
+
+## Struktur Modul & Routing
+
+Dokumen persyaratan produk lengkap ada di `prd.txt`. Ringkasan routing dapat dilihat dengan:
+
+```bash
+php artisan route:list
+```
+
+## Troubleshooting
+
+- **"Unable to locate file in Vite manifest"** — jalankan `npm install` lalu `npm run build` (atau `npm run dev`).
+- **AI menjawab "dalam perawatan"** — cek `ollama list`, pastikan `OLLAMA_MODEL` cocok dengan model terinstall,
+  dan host `OLLAMA_HOST` dapat dijangkau (`Invoke-WebRequest http://127.0.0.1:11434/api/tags`).
+- **Warning ekstensi `intl` gagal dimuat** — aktifkan ekstensi `intl` pada PHP yang dipakai (misal lewat pengaturan PHP Laragon).

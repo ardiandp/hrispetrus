@@ -6,6 +6,7 @@ use App\Enums\ChatMessageRole;
 use App\Models\AiChatMessage;
 use App\Models\AiChatSession;
 use App\Models\Document;
+use App\Models\Role;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -111,6 +112,29 @@ class AiChatFlowTest extends TestCase
         Http::assertSent(function ($request) {
             return str_contains($request->data()['messages'][1]['content'] ?? '', 'KONTEKS DOKUMEN')
                 && str_contains($request->data()['messages'][1]['content'] ?? '', 'Kebijakan Asuransi Kesehatan');
+        });
+    }
+
+    public function test_restricted_document_is_excluded_from_context_by_role(): void
+    {
+        $this->fakeOllama('Saya tidak memiliki akses ke dokumen tersebut.');
+
+        $user = $this->createEmployee();
+        $restrictedRole = Role::where('slug', 'hr')->firstOrFail();
+
+        Document::factory()->create([
+            'title' => 'Kebijakan Rahasia Gaji',
+            'category' => 'Rahasia',
+            'content_text' => 'Struktur gaji direksi bersifat rahasia dan hanya untuk HR.',
+            'access_role_id' => $restrictedRole->id,
+        ]);
+
+        $this->actingAs($user)
+            ->post(route('ai-chat.store'), ['content' => 'Apa struktur gaji direksi?'])
+            ->assertRedirect();
+
+        Http::assertSent(function ($request) {
+            return ! str_contains($request->data()['messages'][1]['content'] ?? '', 'Kebijakan Rahasia Gaji');
         });
     }
 

@@ -15,6 +15,9 @@ class OllamaService
         $payload = [
             'model' => config('services.ollama.model', 'qwen2.5:7b'),
             'stream' => false,
+            'options' => [
+                'num_ctx' => config('services.ollama.num_ctx', 8192),
+            ],
             'messages' => [
                 ['role' => 'system', 'content' => $system],
                 ...$messages,

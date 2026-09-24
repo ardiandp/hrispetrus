@@ -39,6 +39,7 @@ return [
         'host' => env('OLLAMA_HOST', 'http://127.0.0.1:11434'),
         'model' => env('OLLAMA_MODEL', 'qwen2.5:7b'),
         'timeout' => (int) env('OLLAMA_TIMEOUT', 60),
+        'num_ctx' => (int) env('OLLAMA_NUM_CTX', 8192),
         'rate_limit_per_hour' => (int) env('AI_RATE_LIMIT_PER_HOUR', 20),
     ],
 
